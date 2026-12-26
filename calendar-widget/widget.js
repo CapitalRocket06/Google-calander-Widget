@@ -63,8 +63,8 @@ function blocksOf(events, day, zone, perMinute, least, most) {
     const from = a < day ? 0 : minuteOf(e.a, zone), to = b > day ? 1440 : minuteOf(e.b, zone); if (a < day && to === 0) return null;
     const h = Math.max(least, (to - from) * perMinute - 1), y = Math.min(from * perMinute, 1440 * perMinute - h); return { e, y, h }; }).filter(Boolean).sort((p, q) => p.y - q.y || q.h - p.h);
   const out = []; let group = [], floor = -1;
-  const close = () => { if (!group.length) return; const lanes = []; for (const i of group) { let l = lanes.findIndex(p => p.y + p.h <= i.y + 2); if (l < 0) l = lanes.length; else lanes[l].h = Math.min(lanes[l].h, i.y - lanes[l].y); lanes[l] = i; i.lane = l; }
-       // a short block is drawn a little too high: it gives way to the next one
+  const close = () => { if (!group.length) return; const lanes = []; for (const i of group) { let l = lanes.findIndex(p => p.y + p.h <= i.y + 2); if (l < 0) l = lanes.length; lanes[l] = i; i.lane = l; }
+       // a short block is drawn up to 2 pt too high: the next one lies over that edge
     const n = Math.min(3, lanes.length), over = lanes.length > 3 ? group.filter(i => i.lane >= 2) : [];
     for (const i of group) if (!over.includes(i)) out.push({ ...i, n });
     if (over.length) { const y = Math.min(...over.map(i => i.y)); out.push({ more: over.length, y, h: Math.max(...over.map(i => i.y + i.h)) - y, lane: 2, n }); }
