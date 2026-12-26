@@ -1,0 +1,6 @@
+node_modules/
+# private calendar sample and generated checks
+replies.json
+calendar-widget/*
+!calendar-widget/widget.js
+!calendar-widget/widget.json

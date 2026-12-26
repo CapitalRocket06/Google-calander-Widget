@@ -1,0 +1,44 @@
+{
+ "skill": "fdf2773c.3d19a219",
+ "harness": "1.1",
+ "name": "3 Day Calendar",
+ "prompt": "A large iPhone Home Screen widget that shows my Google Calendar like the app's 3 day view: 3 days side by side, each whole from 00:00 to 24:00, events as muted dark blocks with a colored left edge, on a dark charcoal gradient that matches my dark tasks widget. Buttons for earlier and later days and for a new event. Reads the connector Google Calendar.",
+ "look": {
+  "level": 3,
+  "style": "Muted day grid",
+  "idea": "Three whole days of events, at their true times",
+  "hero": "The grid of days with event blocks",
+  "archetype": "board",
+  "palette": "charcoal, soft white, pale blue, pink, muted blocks",
+  "type": "default, title 20, blocks 9 to 10.5"
+ },
+ "hosts": [
+  "www.google.com",
+  "calendar.google.com"
+ ],
+ "location": false,
+ "settings": [],
+ "connector": {
+  "name": "Google Calendar",
+  "tools": [
+   "list_calendars",
+   "list_events"
+  ],
+  "reads": [
+   "list_calendars",
+   "list_events"
+  ]
+ },
+ "updates": [
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 30
+  },
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 30
+  }
+ ]
+}
