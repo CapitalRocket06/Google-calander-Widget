@@ -22,6 +22,9 @@ const HOST = "https://www.google.com/calendar/event?eid=", LEFT = { maxWidth: "i
 const box = (x, y, w, h, ...kids) => ZStack({ align: "topLeading", width: w, height: h, frameAlign: "topLeading", offset: { x, y } }, kids);
 const t = (s, font, o = {}) => Text(String(s), { font, color: INK, lineLimit: 1, ...o });
 
+// Calendars that never show, by name.
+const SKIP = /^(claude assignment reminders|(my |google )?tasks)$/i;
+
 // Google leaves an empty list out. Another shape is a failure.
 const listOf = (d, key, isEmpty) => { if (Array.isArray(d?.[key])) return d[key]; if (d && typeof d === "object" && isEmpty(d)) return []; throw new Error("Google Calendar gave another shape for " + key); };
 async function eventsOf(ctx, cals, from, to) {
@@ -136,8 +139,10 @@ widget = {
   leftOut: { small: ["refresh", "move", "today"], medium: ["refresh", "move", "today"] },
   async load(ctx) {
     const { data } = await connector.call("list_calendars", { pageSize: 50 }), today = dayOf(ctx.now, ctx.timeZone);
-    const cals = listOf(data, "calendars", d => !Object.keys(d).length).map(c => c?.id).filter(Boolean).slice(0, 7);   // 8 calls a run
-    ctx.state.near = await eventsOf(ctx, cals, today - BEHIND, today + AHEAD); ctx.state.cals = cals;
+    const cals = listOf(data, "calendars", d => !Object.keys(d).length).filter(c => c?.id && !SKIP.test(String(c.summary ?? "").trim())).map(c => c.id).slice(0, 7);   // 8 calls a run
+    ctx.state.near = await eventsOf(ctx, cals, today - BEHIND, today + AHEAD); 
+    if (cals.join() !== ctx.state.cals.join()) ctx.state.far = ctx.state.view = null;   // days that were loaded from other calendars
+    ctx.state.cals = cals;
   },
   timeline(ctx) {
     const at = [30, 60, 120].map(m => ctx.now + m * 60000), v = ctx.state.view;
