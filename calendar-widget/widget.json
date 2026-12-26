@@ -1,8 +1,8 @@
 {
- "skill": "fdf2773c.6dcd9904",
+ "skill": "fdf2773c.7035cb81",
  "harness": "1.1",
  "name": "3 Day Calendar",
- "prompt": "A large iPhone Home Screen widget that shows my Google Calendar like the app's 3 day view: 3 days side by side, each a whole day of 24 hours, events as muted dark blocks with a colored left edge, on a dark charcoal gradient that matches my dark tasks widget. Buttons for earlier and later days and for a new event. Reads the connector Google Calendar. Leaves out the calendars Claude Assignment Reminders and Tasks.",
+ "prompt": "A large iPhone Home Screen widget that shows my Google Calendar like the app's 3 day view: 3 days side by side, each a whole day of 24 hours with AM and PM times, events as muted dark blocks with a colored left edge, on a dark charcoal gradient that matches my dark tasks widget. Buttons for earlier and later days and for a new event. Reads the connector Google Calendar. Leaves out the calendars Claude Assignment Reminders and Tasks.",
  "look": {
   "level": 3,
   "style": "Muted day grid",

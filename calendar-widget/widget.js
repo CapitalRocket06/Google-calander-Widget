@@ -1,4 +1,4 @@
-// Google Calendar, 3 days side by side, each whole from 00:00 to 24:00.
+// Google Calendar, 3 days side by side, each whole from midnight to midnight, with AM and PM.
 const DAY = 86400000, HOUR = 3600000, EVERY = 30, AHEAD = 12, BEHIND = 3, CAP = 110, MOST = 12;
 const dayAt = (year, month, day) => Date.UTC(year, month - 1, day) / DAY;
 const FORMATS = new Map(), formatOf = (locale, options) => { const key = locale + JSON.stringify(options); if (!FORMATS.has(key)) FORMATS.set(key, new Intl.DateTimeFormat(locale, options)); return FORMATS.get(key); };
@@ -57,7 +57,9 @@ const firstOf = ctx => { const v = ctx.state.view; return v && ctx.now - v.at < 
 const holds = (r, day, n) => !!r && day >= r.from && day + n <= r.to;
 const rangeOf = (s, day, n) => (holds(s.near, day, n) ? s.near : holds(s.far, day, n) ? s.far : s.near);
 const minuteOf = (ms, zone) => { const p = {}; for (const { type, value } of formatOf("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(ms))) p[type] = +value; return p.hour * 60 + p.minute; };
-const hm = (ms, zone) => { const m = minuteOf(ms, zone); return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+const clock = m => { const h = Math.floor(m / 60) % 24; return (h % 12 || 12) + (m % 60 ? ":" + String(m % 60).padStart(2, "0") : "") + (h < 12 ? " AM" : " PM"); };   // 390 is "6:30 AM"
+const hm = (ms, zone) => clock(minuteOf(ms, zone));
+const fromTo = (a, b, zone) => { const x = hm(a, zone), y = hm(b, zone); return (x.slice(-2) === y.slice(-2) && b - a < DAY / 2 ? x.slice(0, -3) : x) + "–" + y; };   // "9–10 AM", "9 AM–1 PM"
 const open = (e, node) => (e.e ? Link(HOST + e.e, node) : node);
 
 // The timed events of 1 day as blocks. What overlaps stands side by side, 3 at most, the rest as a count. An iPhone takes 400 nodes, so a day has 12 blocks at most.
@@ -79,7 +81,7 @@ function blocksOf(events, day, zone, perMinute, least, most) {
 
 function grid(ctx, W, H) {
   const s = ctx.state, n = spanOf(ctx), first = firstOf(ctx), today = dayOf(ctx.now, ctx.timeZone), zone = ctx.timeZone, days = Array.from({ length: n }, (_, i) => first + i);
-  const events = rangeOf(s, first, n)?.events ?? [], AX = 40, cw = (W - AX) / n;
+  const events = rangeOf(s, first, n)?.events ?? [], AX = 44, cw = (W - AX) / n;
   const whole = days.map(day => events.filter(e => e.d && e.a <= day && e.b > day)), any = days.some((day, i) => whole[i].length || events.some(e => !e.d && dayOf(e.a, zone) <= day && dayOf(e.b, zone) >= day));
   const note = any ? null : "No events", lines = Math.min(2, Math.max(note ? 1 : 0, ...whole.map(l => l.length))), strip = lines ? lines * 16 + 2 : 0;
   const G = H - 32 - 3 - 22 - 3 - strip - 12, per = G / 1440;
@@ -101,10 +103,10 @@ function grid(ctx, W, H) {
   const strips = [...bars.map(b => bar(b.e, b.from, b.to, b.k)), ...(tooMany ? whole.map((list, i) => { const rest = list.filter(e => !bars.some(b => b.e === e)); return !rest.length ? null : rest.length === 1 ? bar(rest[0], i, i + 1, 1) : box(AX + i * cw + 7, 16, cw - 14, 14, t("+" + rest.length + " more", 9, { weight: "semibold", color: GRAY, ...P })); }) : [])];
   const block = b => { const w = (cw - 4) / b.n - 1, x = 2 + b.lane * (w + 1), one = b.n === 1;
     if (b.more) return box(x, 0, w, b.h, ZStack({ width: w, height: b.h, background: KEY, cornerRadius: 4 }, t("+" + b.more, 9, { weight: "semibold", ...P })));
-    const { e } = b, [edge, fill] = HUES[e.c % 7], big = one && b.h >= 27, size = big ? 11 : 9, start = hm(e.a, zone), span = start + "–" + hm(e.b, zone), name = o => t(e.t, size, { weight: "semibold", ...P, ...o });
-    const room = w - 12, wide = e.t.length * 5.6, beside = wide + 62 <= room ? span : wide + 33 <= room ? start : "", fits = Math.max(...e.t.split(/\s+/).map(x => x.length)) * (big ? 7.4 : 6.6) <= room;
-    const words = one && b.h >= 22 ? VStack({ align: "leading", spacing: 0, ...LEFT }, name(), t(span, size, P)) : beside ? HStack({ spacing: 4, ...LEFT }, name(), t(beside, size, { fixedSize: true, ...P })) : name({ ...LEFT, textAlign: "leading", lineLimit: fits ? Math.max(1, Math.min(3, Math.floor(b.h / 10.8))) : 1 });
-    return box(x, 0, w, b.h, ZStack({ align: "topLeading", width: w, height: b.h, background: fill, cornerRadius: 4 }, Rectangle({ fill: edge, width: 3, height: b.h, ...P }), HStack({ width: w, height: b.h, frameAlign: b.h < 21 ? "leading" : "topLeading", padding: { leading: 6, trailing: 2, top: big ? 1 : 0 } }, words))); };
+    const { e } = b, [edge, fill] = HUES[e.c % 7], big = one && b.h >= 27, size = big ? 11 : 9, start = hm(e.a, zone), span = fromTo(e.a, e.b, zone), name = o => t(e.t, size, { weight: "semibold", ...P, ...o });
+    const room = w - 12, wide = e.t.length * 5.6, beside = [span, start, start.includes(":") ? start.slice(0, -3) : ""].find(x => x && one && wide + 6 + x.length * 5.7 <= room) ?? "", long = span.length * size * 0.58 > room, two = b.h >= 40, fits = Math.max(...e.t.split(/\s+/).map(x => x.length)) * (big ? 7.4 : 6.6) <= room;
+    const words = one && b.h >= 22 ? VStack({ align: "leading", spacing: 0, ...LEFT }, name(), t(long && !two ? start : span, size, { lineLimit: two ? 2 : 1, textAlign: "leading", ...P })) : beside ? HStack({ spacing: 4, ...LEFT }, name(), t(beside, size, { fixedSize: true, ...P })) : name({ ...LEFT, textAlign: "leading", lineLimit: fits ? Math.max(1, Math.min(3, Math.floor(b.h / 10.8))) : 1 });
+    return box(x, 0, w, b.h, ZStack({ align: "topLeading", width: w, height: b.h, background: fill, cornerRadius: 4 }, Rectangle({ fill: edge, width: 3, height: b.h, ...P }), HStack({ width: w, height: b.h, frameAlign: b.h < 21 ? "leading" : "topLeading", padding: { leading: 6, trailing: 0, top: big ? 1 : 0 } }, words))); };
   const nowAt = days.indexOf(today), y = minuteOf(ctx.now, zone) * per;
   const lineAt = strip + 5;
   // An hour is about 10 pt high, too low for a finger: so a tap on a day opens that day in Google Calendar.
@@ -112,7 +114,7 @@ function grid(ctx, W, H) {
     Rectangle({ fill: "clear", width: cw, height: G + 10 }), blocksOf(events, day, zone, per, 11, MOST).map(b => box(0, 5 + b.y, cw, b.h, block(b)))))); };
   const table = ZStack({ align: "topLeading", width: W, height: strip + G + 10, frameAlign: "topLeading" }, ZStack({ align: "topLeading", width: W, height: G, frameAlign: "topLeading", offset: { x: 0, y: lineAt } },
     box(AX, 0, W - AX, G, Path({ d: [...Array.from({ length: 9 }, (_, i) => [["M", 0, i / 8], ["L", 1, i / 8]]), ...days.map((_, i) => [["M", i / n, 0], ["L", i / n, 1]])].flat(), stroke: RULE, lineWidth: 1, width: W - AX, height: G })),
-    Array.from({ length: 9 }, (_, i) => box(4, i * G / 8 - 7, AX - 4, 14, t(String(i * 3).padStart(2, "0") + ":00", 11, { color: GRAY }))),
+    Array.from({ length: 9 }, (_, i) => box(4, i * G / 8 - 7, 36, 14, t(clock(i * 180), 11, { color: GRAY }))),
     // The line runs under the blocks, so that it never strikes out a name. Its dot stays on top.
     nowAt < 0 ? null : box(AX + nowAt * cw, y - 1, cw, 2, Rectangle({ fill: PINK, width: cw, height: 2 }))), days.map(column),
     nowAt < 0 ? null : box(AX + nowAt * cw - 4, lineAt + y - 4, 8, 8, Circle({ fill: PINK, width: 8, height: 8, label: "Now" })), note ? box(AX + 4, 0, W - AX, 14, t(note, 11, { color: GRAY })) : strips);
@@ -122,7 +124,7 @@ function grid(ctx, W, H) {
 const aheadOf = ctx => { const today = dayOf(ctx.now, ctx.timeZone); return (ctx.state.near?.events ?? []).filter(e => (e.d ? e.b > today : e.b > ctx.now)); };
 const nextOf = ctx => { const l = aheadOf(ctx); return l.find(e => !e.d) ?? l[0]; };
 const whenOf = (ctx, e, short) => { const zone = ctx.timeZone, today = dayOf(ctx.now, zone), day = Math.max(today, e.d ? e.a : dayOf(e.a, zone)), on = day === today ? "" : sayDay(day, ctx.locale, { weekday: "short" }) + " " + partsOf(day).n + (short ? " " : " · ");
-  return e.d ? (day === today ? "Today" : on.replace(" · ", "").trim()) + (short ? "" : ", all day") : e.a <= ctx.now ? "Now to " + hm(e.b, zone) : on + hm(e.a, zone) + (short ? "" : "–" + hm(e.b, zone)); };
+  return e.d ? (day === today ? "Today" : on.replace(" · ", "").trim()) + (short ? "" : ", all day") : e.a <= ctx.now ? "Now to " + hm(e.b, zone) : on + (short ? hm(e.a, zone) : fromTo(e.a, e.b, zone)); };
 function agenda(ctx, rowHeight, inset = 4) {
   const rows = aheadOf(ctx).slice(0, ctx.family === "small" || ctx.family === "medium" ? 30 : 12), small = ctx.family === "small";
   if (!rows.length) return VStack({ align: "leading", spacing: 4, maxWidth: "infinity", maxHeight: "infinity", frameAlign: "leading", padding: { horizontal: inset } }, Icon("calendar", { font: 28, color: BLUE }), t(ctx.state.near ? "No events ahead" : ctx.loadError ? "Not loaded" : "Opening", small ? 13 : 17, { weight: "semibold" }));
